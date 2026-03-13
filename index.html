@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WTI Crude — Oklahoma Hedge Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0a0d0f;
+    --bg2: #111418;
+    --bg3: #181d22;
+    --bg4: #1f252c;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8ecf0;
+    --text2: #8a9bb0;
+    --text3: #4a5a6a;
+    --accent: #00c896;
+    --blue: #0090ff;
+    --red: #ff4d4d;
+    --amber: #f5a623;
+    --green: #00c896;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; font-size: 14px; }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px; position: sticky; top: 0; z-index: 200;
+  }
+  .logo { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; white-space: nowrap; }
+  .logo span { color: var(--text3); font-weight: 400; }
+  .ticker-strip { display: flex; gap: 20px; align-items: center; overflow: hidden; }
+  .ticker-item { font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+  .ticker-item .sym { color: var(--text3); margin-right: 5px; }
+  .ticker-item .px { color: var(--text); font-weight: 600; }
+  .ticker-item .chg { margin-left: 3px; }
+  .up { color: var(--red); }
+  .dn { color: var(--green); }
+  .neutral { color: var(--text2); }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 6px; animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .timestamp { font-family: var(--mono); font-size: 11px; color: var(--text3); display: flex; align-items: center; white-space: nowrap; }
+
+  /* ── HERO ── */
+  .hero { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 24px 28px 0; }
+  .hero-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+  .hero-title { font-size: 20px; font-weight: 300; letter-spacing: -0.02em; }
+  .hero-title strong { font-weight: 600; color: #fff; }
+  .hero-sub { font-size: 12px; color: var(--text2); margin-top: 4px; font-family: var(--mono); }
+  .badge-row { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 3px; }
+  .b-red  { background: rgba(255,77,77,0.12);  color: var(--red);   border: 1px solid rgba(255,77,77,0.25); }
+  .b-amb  { background: rgba(245,166,35,0.12); color: var(--amber); border: 1px solid rgba(245,166,35,0.25); }
+  .b-blue { background: rgba(0,144,255,0.12);  color: var(--blue);  border: 1px solid rgba(0,144,255,0.25); }
+  .b-grn  { background: rgba(0,200,150,0.12);  color: var(--green); border: 1px solid rgba(0,200,150,0.25); }
+
+  /* ── METRICS ── */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); }
+  .metric-card { background: var(--bg2); padding: 18px 22px; position: relative; overflow: hidden; }
+  .metric-card::before { content:''; position:absolute; top:0;left:0;right:0; height:2px; }
+  .mc-red::before   { background: var(--red); }
+  .mc-blue::before  { background: var(--blue); }
+  .mc-amb::before   { background: var(--amber); }
+  .mc-grn::before   { background: var(--green); }
+  .metric-lbl { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--text3); text-transform: uppercase; margin-bottom: 7px; }
+  .metric-val { font-family: var(--mono); font-size: 26px; font-weight: 600; color: #fff; line-height: 1; }
+  .metric-sub { font-size: 12px; color: var(--text2); margin-top: 5px; }
+  .metric-chg { font-family: var(--mono); font-size: 12px; font-weight: 500; margin-top: 3px; }
+
+  /* ── TABS ── */
+  .tabs-row { display: flex; border-bottom: 1px solid var(--border); padding: 0 28px; background: var(--bg2); }
+  .tab { font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; padding: 13px 18px; cursor: pointer; color: var(--text3); border-bottom: 2px solid transparent; transition: color 0.2s; user-select: none; }
+  .tab:hover { color: var(--text2); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── CONTENT ── */
+  .content { padding: 28px; }
+  .panel { display: none; animation: fadeUp 0.2s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ── SECTION LABEL ── */
+  .sec-lbl { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); margin-bottom: 12px; }
+
+  /* ── INFO BOX ── */
+  .info-box { background: var(--bg3); border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: 4px; padding: 13px 17px; font-size: 13px; color: var(--text2); line-height: 1.7; margin-bottom: 22px; }
+  .info-box.warn  { border-left-color: var(--amber); }
+  .info-box.alert { border-left-color: var(--red); }
+  .info-box strong { color: var(--text); font-weight: 500; }
+
+  /* ── LIVE PRICE BANNER ── */
+  .live-banner { background: var(--bg3); border: 1px solid rgba(0,200,150,0.2); border-radius: 6px; padding: 14px 18px; margin-bottom: 22px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .live-price-main { display: flex; align-items: baseline; gap: 10px; }
+  .live-price-main .big { font-family: var(--mono); font-size: 32px; font-weight: 600; color: #fff; }
+  .live-price-main .chg-big { font-family: var(--mono); font-size: 14px; }
+  .live-meta { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .refresh-btn { font-family: var(--mono); font-size: 11px; background: transparent; border: 1px solid var(--border2); color: var(--text2); padding: 6px 14px; border-radius: 4px; cursor: pointer; transition: border-color 0.2s, color 0.2s; }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── CURVE GRID ── */
+  .curve-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; margin-bottom: 24px; }
+  .contract { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 9px 11px; }
+  .contract.hedge { border-color: rgba(0,144,255,0.4); background: rgba(0,144,255,0.06); }
+  .c-code { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-bottom: 3px; }
+  .c-px   { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
+  .c-chg  { font-family: var(--mono); font-size: 11px; margin-top: 2px; }
+  .contract.hedge .c-code { color: #4da6ff; }
+  .contract.hedge .c-px   { color: #80c4ff; }
+
+  /* ── CHART ── */
+  .chart-wrap    { position: relative; width: 100%; height: 280px; margin-bottom: 24px; }
+  .chart-wrap-sm { position: relative; width: 100%; height: 210px; margin-bottom: 22px; }
+  .legend { display: flex; gap: 18px; margin-bottom: 8px; flex-wrap: wrap; }
+  .leg-item { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .leg-sw { width: 22px; height: 3px; border-radius: 2px; }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x: auto; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 780px; }
+  thead tr { border-bottom: 1px solid var(--border2); }
+  th { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); padding: 11px 14px; text-align: left; white-space: nowrap; background: var(--bg3); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .mono { font-family: var(--mono); }
+
+  /* ── STATUS ── */
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dg { background: var(--green); box-shadow: 0 0 5px var(--green); }
+  .da { background: var(--amber); }
+  .dn-dot { background: var(--text3); }
+
+  /* ── SPREADS ── */
+  .spread-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+  .spread-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; }
+  .s-lbl  { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+  .s-val  { font-family: var(--mono); font-size: 20px; font-weight: 600; }
+  .s-note { font-size: 12px; color: var(--text2); margin-top: 6px; line-height: 1.55; }
+
+  /* ── INTEL ── */
+  .intel-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .intel-block { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 18px 20px; margin-bottom: 14px; }
+  .intel-block h3 { font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 11px; }
+  .intel-block p { font-size: 13px; color: var(--text2); line-height: 1.75; margin-bottom: 9px; }
+  .intel-block p:last-child { margin-bottom: 0; }
+  .intel-block p strong { color: var(--text); font-weight: 500; }
+  .watchlist { list-style: none; }
+  .watchlist li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+  .watchlist li:last-child { border-bottom: none; }
+  .watchlist li strong { color: var(--text); font-weight: 500; display: block; }
+  .w-icon { font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+
+  /* ── TRADINGVIEW EMBED ── */
+  .tv-wrap { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 24px; }
+
+  /* ── FOOTER ── */
+  footer { background: var(--bg2); border-top: 1px solid var(--border); padding: 16px 28px; display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--text3); flex-wrap: wrap; gap: 8px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 960px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .ticker-strip { display: none; }
+    .intel-grid { grid-template-columns: 1fr; }
+    .spread-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    .topbar, .hero, .content { padding-left: 16px; padding-right: 16px; }
+    .tabs-row { padding: 0 8px; overflow-x: auto; }
+    .tab { padding: 12px 12px; font-size: 10px; }
+    .metrics { grid-template-columns: 1fr 1fr; }
+    .metric-val { font-size: 20px; }
+    .spread-grid { grid-template-columns: 1fr; }
+    .hero-title { font-size: 17px; }
+    .live-price-main .big { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">CRUDE DESK <span>/ Oklahoma</span></div>
+  <div class="ticker-strip" id="tickerStrip">
+    <div class="ticker-item"><span class="sym">CLJ26</span><span class="px" id="t1">—</span><span class="chg up" id="t1c"></span></div>
+    <div class="ticker-item"><span class="sym">CLK26</span><span class="px" id="t2">—</span><span class="chg up" id="t2c"></span></div>
+    <div class="ticker-item"><span class="sym">CLZ26</span><span class="px" id="t3">—</span><span class="chg up" id="t3c"></span></div>
+    <div class="ticker-item"><span class="sym">CLZ27</span><span class="px" id="t4">—</span><span class="chg up" id="t4c"></span></div>
+  </div>
+  <div class="timestamp"><span class="live-dot"></span><span id="liveTime">—</span></div>
+</div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-top">
+    <div>
+      <div class="hero-title"><strong>WTI Crude Oil</strong> — Oklahoma Hedge Dashboard</div>
+      <div class="hero-sub">NYMEX · Cushing, OK delivery · Hedge window: March → February</div>
+      <div class="badge-row">
+        <span class="badge b-red">GEOPOLITICAL ALERT</span>
+        <span class="badge b-amb">BACKWARDATION</span>
+        <span class="badge b-blue">CUSHING DELIVERY</span>
+        <span class="badge b-grn">12 HEDGE MONTHS ACTIVE</span>
+      </div>
+    </div>
+  </div>
+  <div class="metrics">
+    <div class="metric-card mc-red">
+      <div class="metric-lbl">Front Month — Apr '26</div>
+      <div class="metric-val" id="m-front">$96.30</div>
+      <div class="metric-chg up" id="m-frontchg">+$8.54 / +9.72%</div>
+      <div class="metric-sub">CLJ26 · expires Apr 17, 2026</div>
+    </div>
+    <div class="metric-card mc-blue">
+      <div class="metric-lbl">12-Mo Strip Avg (Hedge Window)</div>
+      <div class="metric-val" id="m-strip">$86.44</div>
+      <div class="metric-chg" style="color:var(--blue)">Apr '26 → Mar '27</div>
+      <div class="metric-sub">Your Oklahoma hedge cycle avg</div>
+    </div>
+    <div class="metric-card mc-amb">
+      <div class="metric-lbl">Curve Structure</div>
+      <div class="metric-val" style="font-size:18px;padding-top:5px">Backwardation</div>
+      <div class="metric-chg" style="color:var(--amber)" id="m-bwd">$25.00 front-to-back spread</div>
+      <div class="metric-sub">Apr '26 vs. Mar '28 — lock in now</div>
+    </div>
+    <div class="metric-card mc-grn">
+      <div class="metric-lbl">EIA STEO WTI Forecast</div>
+      <div class="metric-val" style="font-size:18px;padding-top:5px">$68–80</div>
+      <div class="metric-chg" style="color:var(--green)">H2 2026 avg estimate</div>
+      <div class="metric-sub">Mar 10, 2026 STEO · Brent –$2–4</div>
+    </div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs-row">
+  <div class="tab active" data-panel="curve">Futures Curve</div>
+  <div class="tab" data-panel="hedge">Hedge Calendar</div>
+  <div class="tab" data-panel="spreads">Spreads &amp; Basis</div>
+  <div class="tab" data-panel="live">Live Chart</div>
+  <div class="tab" data-panel="intel">Market Intel</div>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <!-- ── FUTURES CURVE ── -->
+  <div id="panel-curve" class="panel active">
+    <div class="live-banner">
+      <div>
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:6px">WTI Front Month — Live</div>
+        <div class="live-price-main">
+          <span class="big" id="live-px">$96.30</span>
+          <span class="chg-big up" id="live-chg">+$8.54 (+9.72%)</span>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="live-meta" id="live-meta">Last refresh: loading...</div>
+        <button class="refresh-btn" onclick="fetchLivePrices()" style="margin-top:8px">↻ Refresh Prices</button>
+      </div>
+    </div>
+
+    <div class="info-box alert">
+      <strong>Geopolitical Alert — Mar 13, 2026:</strong> Iran's Supreme Leader signaled potential Strait of Hormuz closure, driving WTI +9.72% in a single session. Steep backwardation of $25/bbl creates a historically strong hedging opportunity. Contracts highlighted in <span style="color:#4da6ff;font-weight:500">blue</span> are within your March–February Oklahoma hedge window.
+    </div>
+
+    <div class="sec-lbl">All WTI Contracts — Apr 2026 through Mar 2028</div>
+    <div class="curve-grid" id="curveGrid"></div>
+
+    <div class="legend">
+      <div class="leg-item"><div class="leg-sw" style="background:#0090ff"></div> WTI Futures</div>
+      <div class="leg-item"><div class="leg-sw" style="background:rgba(0,200,150,0.6);border-top:1px dashed var(--green)"></div> EIA STEO Midpoint</div>
+      <div class="leg-item"><div class="leg-sw" style="background:rgba(0,144,255,0.4)"></div> Your hedge window</div>
+    </div>
+    <div class="chart-wrap"><canvas id="curveChart"></canvas></div>
+  </div>
+
+  <!-- ── HEDGE CALENDAR ── -->
+  <div id="panel-hedge" class="panel">
+    <div class="info-box">
+      <strong>Oklahoma hedge cycle: March → February.</strong> Your 12-month window runs Mar '26 through Feb '27. Current steep backwardation rewards selling deferred contracts — each $1 of backwardation locked in is direct margin protection against EIA's forecast decline to ~$68–72/bbl by late 2026. WTI delivers at Cushing, Oklahoma — your natural hedge vehicle with minimal basis risk.
+    </div>
+    <div class="sec-lbl">Hedge Calendar — Mar '26 through Feb '27</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Contract</th>
+            <th>Futures Px</th>
+            <th>Days to Exp</th>
+            <th>Backwdn vs Front</th>
+            <th>EIA Target</th>
+            <th>Premium to EIA</th>
+            <th>Recommendation</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="hedgeTbody"></tbody>
+      </table>
+    </div>
+    <div class="info-box warn">
+      <strong>Disclaimer:</strong> This dashboard is for informational purposes only and does not constitute financial or trading advice. Consult your broker or FCM regarding position limits, margin requirements, and hedging strategy. Futures trading involves substantial risk of loss.
+    </div>
+  </div>
+
+  <!-- ── SPREADS ── -->
+  <div id="panel-spreads" class="panel">
+    <div class="spread-grid">
+      <div class="spread-card">
+        <div class="s-lbl">WTI – Brent Spread</div>
+        <div class="s-val" style="color:var(--blue)">–$2.80/bbl</div>
+        <div class="s-note">Tight vs. historical avg –$3 to –$5. Hormuz risk elevating both benchmarks in tandem.</div>
+      </div>
+      <div class="spread-card">
+        <div class="s-lbl">Apr–Dec '26 Backwardation</div>
+        <div class="s-val" style="color:var(--green)">$14.40/bbl</div>
+        <div class="s-note">Strong — front month at premium to Dec '26. Selling deferred locks near-spot value.</div>
+      </div>
+      <div class="spread-card">
+        <div class="s-lbl">Apr '26 – Mar '28 Spread</div>
+        <div class="s-val" style="color:var(--amber)">$25.00/bbl</div>
+        <div class="s-note">Full forward curve backwardation over 2 years — exceptional hedging window.</div>
+      </div>
+    </div>
+
+    <div class="sec-lbl">WTI vs Brent — 12-Month Forward Comparison</div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-sw" style="background:#0090ff"></div> WTI Cushing</div>
+      <div class="leg-item"><div class="leg-sw" style="background:var(--amber)"></div> Brent (estimate)</div>
+    </div>
+    <div class="chart-wrap-sm"><canvas id="spreadChart"></canvas></div>
+
+    <div class="info-box">
+      <strong>Oklahoma Basis Advantage:</strong> WTI NYMEX futures physically deliver at Cushing, Oklahoma — the largest crude storage hub in North America. For Oklahoma-based mills, the NYMEX futures price IS your local reference price, meaning basis risk is minimal compared to operations in non-hub regions. This is a structural hedging advantage.
+    </div>
+
+    <div class="sec-lbl">Monthly Backwardation vs. Front Month (Hedge Window)</div>
+    <div class="chart-wrap-sm"><canvas id="bwdChart"></canvas></div>
+  </div>
+
+  <!-- ── LIVE CHART ── -->
+  <div id="panel-live" class="panel">
+    <div class="info-box">
+      <strong>Live TradingView Chart</strong> — real-time WTI continuous futures (CL1!). Use the toolbar to switch between timeframes, draw trendlines, or overlay indicators. Data is sourced directly from NYMEX via TradingView.
+    </div>
+    <div class="tv-wrap">
+      <div class="tradingview-widget-container" style="height:480px;">
+        <div id="tradingview_wti"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+        <script type="text/javascript">
+        new TradingView.widget({
+          "width": "100%",
+          "height": 480,
+          "symbol": "NYMEX:CL1!",
+          "interval": "D",
+          "timezone": "America/Chicago",
+          "theme": "dark",
+          "style": "1",
+          "locale": "en",
+          "toolbar_bg": "#111418",
+          "enable_publishing": false,
+          "hide_top_toolbar": false,
+          "hide_legend": false,
+          "save_image": false,
+          "container_id": "tradingview_wti",
+          "studies": ["RSI@tv-basicstudies", "MACD@tv-basicstudies"],
+          "show_popup_button": true
+        });
+        </script>
+      </div>
+    </div>
+    <div class="info-box warn" style="margin-top:0">
+      <strong>Note:</strong> The chart above shows the continuous front-month WTI contract (CL1!). For specific contract months (CLJ26, CLK26, etc.), search the TradingView toolbar using the contract code. TradingView data is delayed 10 minutes for non-subscribers.
+    </div>
+  </div>
+
+  <!-- ── MARKET INTEL ── -->
+  <div id="panel-intel" class="panel">
+    <div class="intel-grid">
+      <div>
+        <div class="intel-block">
+          <h3>Geopolitical Situation — Mar 13, 2026</h3>
+          <p>Iran's Supreme Leader signaled that closure of the Strait of Hormuz remains an active option and that attacks on Gulf Arab neighbors will continue. This drove WTI front-month up ~10% in one session — the largest single-day move since 2022. Approximately 21% of global seaborne oil transits the strait daily.</p>
+          <p><strong>For your hedge:</strong> Unhedged months at $86–96/bbl are well above EIA's H2 2026 forecast of $68–76/bbl (WTI). Today's spike is an opportunity to lock in that premium on deferred contracts before any geopolitical de-escalation reverses the move.</p>
+        </div>
+        <div class="intel-block">
+          <h3>EIA Short-Term Energy Outlook — Mar 10, 2026</h3>
+          <p>The EIA forecasts Brent above $95/bbl through Q2 2026 before falling below $80/bbl in Q3 2026, averaging approximately $64/bbl for Brent in 2027 as supply disruptions ease and non-OPEC production growth resumes.</p>
+          <p><strong>WTI typically trades $2–4/bbl below Brent,</strong> implying an EIA base case of ~$60–76/bbl for WTI through 2027. Current futures at $70–96 represent premiums of $5–25 above EIA's forecast — hedging captures this premium as downside protection.</p>
+        </div>
+        <div class="intel-block">
+          <h3>OPEC+ Supply Picture</h3>
+          <p>OPEC+ remains in partial restraint but compliance is mixed — Iraq and Kazakhstan consistently over-produce their quotas. Saudi Arabia has maintained voluntary cuts. Any breakdown in OPEC+ cohesion could add 1–2 MMbbl/day to supply, a significant bearish risk for H2 2026 prices, further supporting the case for locking in current elevated prices.</p>
+        </div>
+      </div>
+      <div>
+        <div class="intel-block">
+          <h3>Key Watch Items</h3>
+          <ul class="watchlist">
+            <li><span class="w-icon">⚠</span><div><strong>Strait of Hormuz</strong>Daily transit status, tanker insurance rates (Baltic Exchange)</div></li>
+            <li><span class="w-icon">📊</span><div><strong>EIA Weekly Inventory</strong>Wed 10:30 AM ET — Cushing stocks are your most relevant datapoint</div></li>
+            <li><span class="w-icon">🛢</span><div><strong>OPEC+ Meeting</strong>Next full ministerial meeting: May 2026</div></li>
+            <li><span class="w-icon">⛏</span><div><strong>Baker Hughes Rig Count</strong>Fri 1:00 PM ET — U.S. shale response to $90+ prices</div></li>
+            <li><span class="w-icon">💵</span><div><strong>USD Index (DXY)</strong>Stronger dollar = lower oil in USD terms</div></li>
+            <li><span class="w-icon">📅</span><div><strong>FOMC Meeting</strong>May 6–7, 2026 — rate decisions affect commodity demand</div></li>
+            <li><span class="w-icon">🏭</span><div><strong>Refinery Utilization</strong>Seasonal turnarounds affect Cushing demand</div></li>
+          </ul>
+        </div>
+        <div class="intel-block">
+          <h3>Hedging Strategy Summary</h3>
+          <p><strong>Near-term (Apr–Jun '26):</strong> Apr expires Apr 17 — roll or close. May–Jun offer strong sell opportunities at $91–94.</p>
+          <p><strong>Mid-curve (Jul–Sep '26):</strong> $86–89/bbl range. Backwardation of $7–10 vs. front — priority hedge window. Lock in 50–75% of volume.</p>
+          <p><strong>Deferred (Oct '26–Feb '27):</strong> $79–85/bbl. Layer in gradually. Leave 25% open to capture any further geopolitical spikes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<footer>
+  <span>WTI Crude Oil — Oklahoma Hedge Desk &nbsp;·&nbsp; NYMEX / EIA STEO Mar 2026 &nbsp;·&nbsp; Not financial advice</span>
+  <span id="footerTime">—</span>
+</footer>
+
+<script>
+// ─── STATIC FUTURES DATA (updated by Claude when new pricing is available) ───
+const HEDGE_LABELS = ['Mar 26','Apr 26','May 26','Jun 26','Jul 26','Aug 26','Sep 26','Oct 26','Nov 26','Dec 26','Jan 27','Feb 27'];
+
+const FUTURES = [
+  { label:'Apr 26', code:'CLJ26', px:96.30, chg:+8.54, pct:9.72,  daysToExp:7   },
+  { label:'May 26', code:'CLK26', px:93.80, chg:+7.89, pct:9.18,  daysToExp:37  },
+  { label:'Jun 26', code:'CLM26', px:91.40, chg:+7.29, pct:8.66,  daysToExp:68  },
+  { label:'Jul 26', code:'CLN26', px:89.20, chg:+6.74, pct:8.17,  daysToExp:98  },
+  { label:'Aug 26', code:'CLQ26', px:87.50, chg:+6.27, pct:7.73,  daysToExp:128 },
+  { label:'Sep 26', code:'CLU26', px:86.00, chg:+5.83, pct:7.27,  daysToExp:159 },
+  { label:'Oct 26', code:'CLV26', px:84.60, chg:+5.43, pct:6.85,  daysToExp:189 },
+  { label:'Nov 26', code:'CLX26', px:83.20, chg:+5.05, pct:6.46,  daysToExp:220 },
+  { label:'Dec 26', code:'CLZ26', px:81.90, chg:+4.69, pct:6.08,  daysToExp:250 },
+  { label:'Jan 27', code:'CLF27', px:80.60, chg:+4.35, pct:5.71,  daysToExp:281 },
+  { label:'Feb 27', code:'CLG27', px:79.40, chg:+4.04, pct:5.36,  daysToExp:309 },
+  { label:'Mar 27', code:'CLH27', px:78.30, chg:+3.75, pct:5.03,  daysToExp:337 },
+  { label:'Apr 27', code:'CLJ27', px:77.20, chg:+3.48, pct:4.72,  daysToExp:368 },
+  { label:'May 27', code:'CLK27', px:76.20, chg:+3.22, pct:4.41,  daysToExp:398 },
+  { label:'Jun 27', code:'CLM27', px:75.30, chg:+2.98, pct:4.12,  daysToExp:428 },
+  { label:'Jul 27', code:'CLN27', px:74.50, chg:+2.75, pct:3.84,  daysToExp:458 },
+  { label:'Aug 27', code:'CLQ27', px:73.80, chg:+2.54, pct:3.56,  daysToExp:489 },
+  { label:'Sep 27', code:'CLU27', px:73.10, chg:+2.34, pct:3.31,  daysToExp:520 },
+  { label:'Oct 27', code:'CLV27', px:72.50, chg:+2.16, pct:3.07,  daysToExp:550 },
+  { label:'Nov 27', code:'CLX27', px:71.90, chg:+1.98, pct:2.83,  daysToExp:580 },
+  { label:'Dec 27', code:'CLZ27', px:71.30, chg:+1.81, pct:2.61,  daysToExp:611 },
+  { label:'Jan 28', code:'CLF28', px:70.80, chg:+1.66, pct:2.40,  daysToExp:641 },
+  { label:'Feb 28', code:'CLG28', px:70.30, chg:+1.51, pct:2.19,  daysToExp:669 },
+  { label:'Mar 28', code:'CLH28', px:69.80, chg:+1.37, pct:2.00,  daysToExp:698 },
+];
+
+const EIA_STEO = {
+  'Apr 26':93,'May 26':90,'Jun 26':86,'Jul 26':80,'Aug 26':76,'Sep 26':73,
+  'Oct 26':72,'Nov 26':71,'Dec 26':70,'Jan 27':68,'Feb 27':67,'Mar 27':66,
+  'Apr 27':65,'May 27':64,'Jun 27':63,'Jul 27':62,'Aug 27':62,'Sep 27':61,
+  'Oct 27':61,'Nov 27':60,'Dec 27':60,'Jan 28':60,'Feb 28':59,'Mar 28':59,
+};
+
+// ─── LIVE CLOCK ───────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+  const s = now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+    + ' ' + now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('liveTime').textContent = s + ' CT';
+  document.getElementById('footerTime').textContent = 'Page loaded: ' + s + ' CT';
+}
+setInterval(tick, 1000); tick();
+
+// ─── LIVE PRICE FETCH via allorigins proxy → oilpriceapi ─────────────
+async function fetchLivePrices() {
+  const metaEl = document.getElementById('live-meta');
+  metaEl.textContent = 'Fetching…';
+  try {
+    const url = 'https://api.allorigins.win/get?url=' + encodeURIComponent('https://www.oilpriceapi.com/api/v1/prices/latest?by_code=WTI_USD');
+    const r = await fetch(url);
+    const j = await r.json();
+    const d = JSON.parse(j.contents);
+    if (d && d.data && d.data.price) {
+      const px = parseFloat(d.data.price).toFixed(2);
+      document.getElementById('live-px').textContent = '$' + px;
+      document.getElementById('m-front').textContent  = '$' + px;
+      document.getElementById('t1').textContent = '$' + px;
+      metaEl.textContent = 'Live — updated ' + new Date().toLocaleTimeString();
+    } else { throw new Error('no price'); }
+  } catch(e) {
+    metaEl.textContent = 'Live feed unavailable — showing last known prices';
+  }
+}
+
+// ─── TABS ──────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-' + t.dataset.panel).classList.add('active');
+    if (t.dataset.panel === 'spreads' && !window._sc) { buildSpreadCharts(); window._sc = true; }
+  });
+});
+
+// ─── CURVE GRID ────────────────────────────────────────────────────────
+function buildCurveGrid() {
+  const g = document.getElementById('curveGrid');
+  FUTURES.forEach(f => {
+    const d = document.createElement('div');
+    const h = HEDGE_LABELS.includes(f.label);
+    d.className = 'contract' + (h ? ' hedge' : '');
+    d.innerHTML = `<div class="c-code">${f.code}</div>
+      <div class="c-px">$${f.px.toFixed(2)}</div>
+      <div class="c-chg ${f.chg >= 0 ? 'up' : 'dn'}">${f.chg >= 0 ? '+' : ''}${f.pct.toFixed(2)}%</div>`;
+    g.appendChild(d);
+  });
+}
+
+// ─── CURVE CHART ───────────────────────────────────────────────────────
+function buildCurveChart() {
+  const labels  = FUTURES.map(f => f.label);
+  const prices  = FUTURES.map(f => f.px);
+  const eia     = FUTURES.map(f => EIA_STEO[f.label] ?? null);
+  const ptBg    = FUTURES.map(f => HEDGE_LABELS.includes(f.label) ? '#0090ff' : '#3a4a5a');
+  const ptR     = FUTURES.map(f => HEDGE_LABELS.includes(f.label) ? 6 : 4);
+
+  new Chart(document.getElementById('curveChart'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label:'WTI Futures', data:prices, borderColor:'#0090ff', backgroundColor:'rgba(0,144,255,0.07)',
+        pointBackgroundColor:ptBg, pointRadius:ptR, pointHoverRadius:8, tension:0.35, fill:true, borderWidth:2, order:1 },
+      { label:'EIA STEO', data:eia, borderColor:'rgba(0,200,150,0.55)', borderDash:[5,4],
+        backgroundColor:'transparent', pointRadius:0, tension:0.35, borderWidth:1.5, order:2 }
+    ]},
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend:{ display:false },
+        tooltip:{
+          backgroundColor:'#181d22', borderColor:'rgba(255,255,255,0.1)', borderWidth:1,
+          titleColor:'#8a9bb0', bodyColor:'#e8ecf0',
+          titleFont:{family:"'IBM Plex Mono'",size:11}, bodyFont:{family:"'IBM Plex Mono'",size:11},
+          callbacks:{
+            title: i => i[0].label + (HEDGE_LABELS.includes(i[0].label) ? '  ★ hedge' : ''),
+            label: c => c.datasetIndex===0 ? ` Futures: $${c.parsed.y.toFixed(2)}/bbl` : ` EIA est: ~$${c.parsed.y.toFixed(0)}/bbl`
+          }
+        }
+      },
+      scales:{
+        x:{ ticks:{color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10},maxRotation:45,autoSkip:true,maxTicksLimit:14}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y:{ min:56, max:102, ticks:{callback:v=>'$'+v,color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10}}, grid:{color:'rgba(255,255,255,0.05)'} }
+      }
+    }
+  });
+}
+
+// ─── HEDGE TABLE ───────────────────────────────────────────────────────
+function buildHedgeTable() {
+  const frontPx = FUTURES[0].px;
+  const tbody = document.getElementById('hedgeTbody');
+  FUTURES.filter(f => HEDGE_LABELS.includes(f.label)).forEach((f,i) => {
+    const bwd     = (frontPx - f.px).toFixed(2);
+    const eia     = EIA_STEO[f.label] ?? 70;
+    const premium = (f.px - eia).toFixed(2);
+    let rec, status, dc;
+    if (i === 0)       { rec='Near expiry — roll or close';          status='Expiring'; dc='da'; }
+    else if (f.px>88)  { rec='Strong sell — lock in backwdn premium'; status='Priority'; dc='dg'; }
+    else if (f.px>79)  { rec='Sell 50–75% of projected volume';       status='Open';     dc='da'; }
+    else               { rec='Monitor — add on rallies';              status='Open';     dc='dn-dot'; }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="mono" style="font-weight:600;color:#fff">${f.label} <span style="color:var(--text3);font-size:11px">${f.code}</span></td>
+      <td class="mono" style="color:var(--green)">$${f.px.toFixed(2)}</td>
+      <td class="mono" style="color:var(--text2)">${f.daysToExp}d</td>
+      <td class="mono" style="color:var(--blue)">–$${bwd}</td>
+      <td class="mono" style="color:var(--text2)">~$${eia.toFixed(0)}</td>
+      <td class="mono" style="color:${parseFloat(premium)>5?'var(--green)':'var(--amber)'}">+$${premium}</td>
+      <td style="font-size:12px;color:var(--text2);max-width:240px">${rec}</td>
+      <td><span class="dot ${dc}"></span><span style="font-size:12px">${status}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ─── SPREAD CHARTS ─────────────────────────────────────────────────────
+function buildSpreadCharts() {
+  const f12    = FUTURES.slice(0,12);
+  const labels = f12.map(f=>f.label);
+  const wti    = f12.map(f=>f.px);
+  const brent  = f12.map(f=>parseFloat((f.px+2.8).toFixed(2)));
+
+  new Chart(document.getElementById('spreadChart'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'WTI',   data:wti,   borderColor:'#0090ff', pointRadius:4, tension:0.3, borderWidth:2, fill:false, backgroundColor:'transparent' },
+      { label:'Brent', data:brent, borderColor:'#f5a623', pointRadius:4, tension:0.3, borderWidth:2, fill:false, backgroundColor:'transparent' }
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{
+        backgroundColor:'#181d22', borderColor:'rgba(255,255,255,0.1)', borderWidth:1,
+        titleColor:'#8a9bb0', bodyColor:'#e8ecf0',
+        titleFont:{family:"'IBM Plex Mono'",size:11}, bodyFont:{family:"'IBM Plex Mono'",size:11},
+        callbacks:{ label:c=>` ${c.dataset.label}: $${c.parsed.y.toFixed(2)}/bbl` }
+      }},
+      scales:{
+        x:{ ticks:{color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10}}, grid:{color:'rgba(255,255,255,0.04)'} },
+        y:{ min:76,max:102, ticks:{callback:v=>'$'+v,color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10}}, grid:{color:'rgba(255,255,255,0.05)'} }
+      }
+    }
+  });
+
+  const frontPx   = FUTURES[0].px;
+  const hedgeF    = FUTURES.filter(f=>HEDGE_LABELS.includes(f.label));
+  const bwdVals   = hedgeF.map(f=>parseFloat((frontPx-f.px).toFixed(2)));
+  const bColors   = bwdVals.map(v=> v>10 ? 'rgba(0,200,150,0.75)' : v>5 ? 'rgba(0,144,255,0.65)' : 'rgba(74,90,106,0.6)');
+
+  new Chart(document.getElementById('bwdChart'), {
+    type:'bar',
+    data:{ labels:hedgeF.map(f=>f.label), datasets:[{
+      label:'Backwardation vs front',
+      data:bwdVals, backgroundColor:bColors, borderRadius:3, borderSkipped:false
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{
+        backgroundColor:'#181d22', borderColor:'rgba(255,255,255,0.1)', borderWidth:1,
+        titleColor:'#8a9bb0', bodyColor:'#e8ecf0',
+        titleFont:{family:"'IBM Plex Mono'",size:11}, bodyFont:{family:"'IBM Plex Mono'",size:11},
+        callbacks:{ label:c=>` –$${c.parsed.y.toFixed(2)}/bbl backwardation` }
+      }},
+      scales:{
+        x:{ ticks:{color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10}}, grid:{display:false} },
+        y:{ ticks:{callback:v=>'–$'+v,color:'#4a5a6a',font:{family:"'IBM Plex Mono'",size:10}}, grid:{color:'rgba(255,255,255,0.05)'} }
+      }
+    }
+  });
+}
+
+// ─── INIT ──────────────────────────────────────────────────────────────
+buildCurveGrid();
+buildCurveChart();
+buildHedgeTable();
+fetchLivePrices();
+</script>
+</body>
+</html>
